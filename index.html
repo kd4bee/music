@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#161b24" />
+  <title>SiriusXM Visualizer PWA</title>
+  <style>
+    :root {
+      --bg: #0e1117;
+      --panel: #161b24;
+      --border: #283142;
+      --text: #e6edf3;
+      --muted: #9aa6b8;
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+      --danger: #ef4444;
+      --canvas-bg: #090c10;
+      --meter-bg: #121720;
+      --meter-border: #2b364a;
+      --scale-line: #475569;
+      --needle: #f97316;
+      --bar-low: #0284c7;
+      --bar-mid: #38bdf8;
+      --bar-high: #f59e0b;
+      --wave: #38bdf8;
+      --scheme: dark;
+    }
+
+    body[data-theme="amber"] {
+      --bg: #14100b;
+      --panel: #1f1810;
+      --border: #3b2d1d;
+      --text: #f7efe4;
+      --muted: #bfa98e;
+      --accent: #fbbf24;
+      --accent-2: #ea580c;
+      --canvas-bg: #0d0a06;
+      --meter-bg: #1a140d;
+      --meter-border: #473623;
+      --scale-line: #785c3c;
+      --needle: #ef4444;
+      --bar-low: #b45309;
+      --bar-mid: #f59e0b;
+      --bar-high: #fde047;
+      --wave: #fbbf24;
+    }
+
+    body[data-theme="synth"] {
+      --bg: #0d0919;
+      --panel: #17102c;
+      --border: #32225e;
+      --text: #f3e8ff;
+      --muted: #b89fe0;
+      --accent: #e879f9;
+      --accent-2: #22d3ee;
+      --canvas-bg: #080512;
+      --meter-bg: #130c26;
+      --meter-border: #3d2973;
+      --scale-line: #6b4ca8;
+      --needle: #22d3ee;
+      --bar-low: #7e22ce;
+      --bar-mid: #e879f9;
+      --bar-high: #22d3ee;
+      --wave: #e879f9;
+    }
+
+    body[data-theme="broadcast"] {
+      --bg: #0b1210;
+      --panel: #121e1a;
+      --border: #233b33;
+      --text: #e6f4ee;
+      --muted: #93b8aa;
+      --accent: #34d399;
+      --accent-2: #facc15;
+      --canvas-bg: #070c0a;
+      --meter-bg: #0f1916;
+      --meter-border: #28453b;
+      --scale-line: #446e5f;
+      --needle: #facc15;
+      --bar-low: #059669;
+      --bar-mid: #34d399;
+      --bar-high: #facc15;
+      --wave: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      color-scheme: var(--scheme);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 14px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    header, .now-playing-bar, .controls, .stage-wrap {
+      width: 100%;
+      max-width: 1120px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .now-playing-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+    }
+
+    .now-playing-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1 1 420px;
+      min-width: 260px;
+    }
+
+    .np-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+
+    #tabCropCanvas {
+      height: 54px;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--canvas-bg);
+      display: block;
+    }
+
+    .np-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+    }
+
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    button, select {
+      background-color: var(--meter-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    select option {
+      background-color: var(--panel);
+      color: var(--text);
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #090d12;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+
+    button.toggle-on {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .stage-wrap {
+      padding: 12px;
+      position: relative;
+    }
+
+    #stage {
+      display: block;
+      width: 100%;
+      height: 460px;
+      border-radius: 8px;
+      background: var(--canvas-bg);
+    }
+
+    .status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #hiddenTabVideo {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body data-theme="cyan">
+  <video id="hiddenTabVideo" muted playsinline></video>
+
+  <header>
+    <div>
+      <h1>SiriusXM Visualizer PWA</h1>
+      <p class="subtitle">Capture your SiriusXM tab to drive the meters and mirror the Now Playing bar below.</p>
+    </div>
+    <div class="group">
+      <button id="btnInstall" type="button" hidden>Install App</button>
+      <button id="btnTabAudio" class="primary" type="button">Capture Tab / Audio</button>
+      <button id="btnMicInput" type="button">Use Input / Loopback</button>
+      <button id="btnDemo" type="button">Demo Tone</button>
+      <button id="btnStop" class="danger" type="button">Stop</button>
+    </div>
+  </header>
+
+  <section class="now-playing-bar">
+    <div class="now-playing-left">
+      <span class="np-badge">Now Playing Feed</span>
+      <canvas id="tabCropCanvas" width="560" height="54"></canvas>
+    </div>
+    <div class="np-controls">
+      <label for="cropRegion">Tab Crop:</label>
+      <select id="cropRegion">
+        <option value="bottom-left" selected>Bottom Player Bar (Left)</option>
+        <option value="bottom-center">Bottom Player Bar (Center)</option>
+        <option value="top-left">Top Header Area</option>
+        <option value="full">Full Tab Thumbnail</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="group">
+      <label for="themeSelect">Theme:</label>
+      <select id="themeSelect">
+        <option value="cyan" selected>Studio Cyan</option>
+        <option value="amber">Vintage Amber</option>
+        <option value="synth">Neon Synth</option>
+        <option value="broadcast">Classic Broadcast</option>
+      </select>
+
+      <label for="visualMode">Visual Style:</label>
+      <select id="visualMode">
+        <option value="both" selected>Bars + 4-Band VU Needles</option>
+        <option value="needles">4-Band VU Needles Only</option>
+        <option value="bars">Audio Spectrum Bars</option>
+        <option value="wave">Oscilloscope Wave</option>
+      </select>
+
+      <label for="barCount">Bars:</label>
+      <select id="barCount">
+        <option value="32">32</option>
+        <option value="64" selected>64</option>
+        <option value="96">96</option>
+      </select>
+
+      <button id="btnPsyBg" class="toggle-on" type="button">Psychedelic BG: On</button>
+    </div>
+
+    <div class="group">
+      <label for="driftSpeed">Drift:</label>
+      <input id="driftSpeed" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+      <span id="driftVal">1.0x</span>
+
+      <label for="needlesGain">Needles Gain:</label>
+      <input id="needlesGain" type="range" min="0.5" max="3.0" step="0.1" value="1.0" />
+      <span id="needlesGainVal">1.0x</span>
+
+      <label for="barsGain">Bars Gain:</label>
+      <input id="barsGain" type="range" min="0.5" max="3.0" step="0.1" value="1.5" />
+      <span id="barsGainVal">1.5x</span>
+    </div>
+  </section>
+
+  <main class="stage-wrap">
+    <canvas id="stage" width="1080" height="460"></canvas>
+    <div class="status">
+      <span id="statusText">Idle — click "Capture Tab / Audio" and choose your SiriusXM tab.</span>
+      <span id="pwaStatus">PWA: Ready (serve via localhost to install)</span>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const cropCanvas = document.getElementById("tabCropCanvas");
+    const cropCtx = cropCanvas.getContext("2d");
+    const hiddenTabVideo = document.getElementById("hiddenTabVideo");
+
+    const btnInstall = document.getElementById("btnInstall");
+    const btnTabAudio = document.getElementById("btnTabAudio");
+    const btnMicInput = document.getElementById("btnMicInput");
+    const btnDemo = document.getElementById("btnDemo");
+    const btnStop = document.getElementById("btnStop");
+    const btnPsyBg = document.getElementById("btnPsyBg");
+    const cropRegionEl = document.getElementById("cropRegion");
+    const themeSelect = document.getElementById("themeSelect");
+    const visualModeEl = document.getElementById("visualMode");
+    const barCountEl = document.getElementById("barCount");
+    const driftSpeedEl = document.getElementById("driftSpeed");
+    const driftValEl = document.getElementById("driftVal");
+    const needlesGainEl = document.getElementById("needlesGain");
+    const needlesGainValEl = document.getElementById("needlesGainVal");
+    const barsGainEl = document.getElementById("barsGain");
+    const barsGainValEl = document.getElementById("barsGainVal");
+    const statusText = document.getElementById("statusText");
+    const pwaStatus = document.getElementById("pwaStatus");
+
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let waveData = null;
+    let activeStream = null;
+    let demoOsc = null;
+    let rafId = null;
+    let psyEnabled = true;
+    let bgPhase = 0;
+    let smoothedEnergy = 0;
+    let deferredInstallPrompt = null;
+
+    const needles = [
+      { key: "sub", label: "SUB-BASS", angle: -0.75, vel: 0, gainBoost: 1.15 },
+      { key: "bass", label: "BASS", angle: -0.75, vel: 0, gainBoost: 1.05 },
+      { key: "mid", label: "MIDRANGE", angle: -0.75, vel: 0, gainBoost: 1.2 },
+      { key: "treble", label: "TREBLE", angle: -0.75, vel: 0, gainBoost: 1.45 }
+    ];
+
+    function setupSingleFilePwa() {
+      const iconSvg = encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+          <rect width="192" height="192" rx="36" fill="#0e1117"/>
+          <rect x="28" y="108" width="18" height="52" rx="5" fill="#0284c7"/>
+          <rect x="54" y="76" width="18" height="84" rx="5" fill="#38bdf8"/>
+          <rect x="80" y="54" width="18" height="106" rx="5" fill="#38bdf8"/>
+          <rect x="106" y="88" width="18" height="72" rx="5" fill="#f59e0b"/>
+          <rect x="132" y="116" width="18" height="44" rx="5" fill="#f59e0b"/>
+          <circle cx="96" cy="40" r="10" fill="#f97316"/>
+        </svg>
+      `.trim());
+
+      const manifest = {
+        name: "SiriusXM Visualizer PWA",
+        short_name: "SXM Visualizer",
+        description: "Local audio visualizer with 4-band VU needles, themes, and Now Playing tab crop.",
+        start_url: "./",
+        scope: "./",
+        display: "standalone",
+        background_color: "#0e1117",
+        theme_color: "#161b24",
+        icons: [
+          {
+            src: `data:image/svg+xml,${iconSvg}`,
+            sizes: "192x192 512x512",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], {
+        type: "application/manifest+json"
+      });
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(link);
+
+      const isSecureLocalOrHttps =
+        window.isSecureContext &&
+        (location.protocol === "https:" ||
+          location.hostname === "localhost" ||
+          location.hostname === "127.0.0.1");
+
+      if (!isSecureLocalOrHttps) {
+        pwaStatus.textContent = "PWA: Opened via file:// (serve on localhost later to install)";
+        return;
+      }
+
+      if ("serviceWorker" in navigator) {
+        const swCode = `
+          const CACHE_NAME = "sxm-visualizer-pwa-v2";
+          self.addEventListener("install", (event) => {
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(["./"])));
+            self.skipWaiting();
+          });
+          self.addEventListener("activate", (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) =>
+                Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+              )
+            );
+            self.clients.claim();
+          });
+          self.addEventListener("fetch", (event) => {
+            if (event.request.method !== "GET") return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => cached || fetch(event.request))
+            );
+          });
+        `;
+        const swUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
+        navigator.serviceWorker
+          .register(swUrl, { scope: "./" })
+          .then(() => {
+            pwaStatus.textContent = "PWA: Service worker active";
+          })
+          .catch(() => {
+            pwaStatus.textContent = "PWA: Running in browser mode";
+          });
+      }
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      btnInstall.hidden = false;
+      pwaStatus.textContent = "PWA: Installable in Chrome";
+    });
+
+    btnInstall.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      btnInstall.hidden = true;
+    });
+
+    function getThemeColors() {
+      const styles = getComputedStyle(document.body);
+      return {
+        canvasBg: styles.getPropertyValue("--canvas-bg").trim(),
+        meterBg: styles.getPropertyValue("--meter-bg").trim(),
+        meterBorder: styles.getPropertyValue("--meter-border").trim(),
+        scaleLine: styles.getPropertyValue("--scale-line").trim(),
+        accent2: styles.getPropertyValue("--accent-2").trim(),
+        needle: styles.getPropertyValue("--needle").trim(),
+        text: styles.getPropertyValue("--text").trim(),
+        muted: styles.getPropertyValue("--muted").trim(),
+        barLow: styles.getPropertyValue("--bar-low").trim(),
+        barMid: styles.getPropertyValue("--bar-mid").trim(),
+        barHigh: styles.getPropertyValue("--bar-high").trim(),
+        wave: styles.getPropertyValue("--wave").trim()
+      };
+    }
+
+    function drawCropPlaceholder(message) {
+      const palette = getThemeColors();
+      cropCtx.fillStyle = palette.canvasBg;
+      cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+      cropCtx.fillStyle = palette.muted;
+      cropCtx.font = "13px system-ui, sans-serif";
+      cropCtx.textAlign = "left";
+      cropCtx.textBaseline = "middle";
+      cropCtx.fillText(message, 14, cropCanvas.height / 2);
+    }
+
+    function drawTabNowPlayingCrop() {
+      if (
+        !hiddenTabVideo ||
+        hiddenTabVideo.readyState < 2 ||
+        !hiddenTabVideo.videoWidth ||
+        !hiddenTabVideo.videoHeight
+      ) {
+        drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+        return;
+      }
+
+      const vw = hiddenTabVideo.videoWidth;
+      const vh = hiddenTabVideo.videoHeight;
+      const mode = cropRegionEl.value;
+
+      let sx = 0;
+      let sy = 0;
+      let sw = vw;
+      let sh = vh;
+
+      if (mode === "bottom-left") {
+        sw = Math.min(vw, Math.round(vw * 0.45));
+        sh = Math.max(64, Math.round(vh * 0.11));
+        sx = 0;
+        sy = Math.max(0, vh - sh);
+      } else if (mode === "bottom-center") {
+        sw = Math.min(vw, Math.round(vw * 0.55));
+        sh = Math.max(64, Math.round(vh * 0.12));
+        sx = Math.max(0, Math.round((vw - sw) * 0.5));
+        sy = Math.max(0, vh - sh);
+      } else if (mode === "top-left") {
+        sw = Math.min(vw, Math.round(vw * 0.45));
+        sh = Math.max(64, Math.round(vh * 0.11));
+        sx = 0;
+        sy = 0;
+      }
+
+      cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+      cropCtx.drawImage(hiddenTabVideo, sx, sy, sw, sh, 0, 0, cropCanvas.width, cropCanvas.height);
+    }
+
+    themeSelect.addEventListener("change", () => {
+      document.body.setAttribute("data-theme", themeSelect.value);
+      if (!activeStream) {
+        drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+      }
+    });
+
+    needlesGainEl.addEventListener("input", () => {
+      needlesGainValEl.textContent = `${Number(needlesGainEl.value).toFixed(1)}x`;
+    });
+
+    barsGainEl.addEventListener("input", () => {
+      barsGainValEl.textContent = `${Number(barsGainEl.value).toFixed(1)}x`;
+    });
+
+    driftSpeedEl.addEventListener("input", () => {
+      driftValEl.textContent = `${Number(driftSpeedEl.value).toFixed(1)}x`;
+    });
+
+    btnPsyBg.addEventListener("click", () => {
+      psyEnabled = !psyEnabled;
+      btnPsyBg.textContent = `Psychedelic BG: ${psyEnabled ? "On" : "Off"}`;
+      btnPsyBg.classList.toggle("toggle-on", psyEnabled);
+      if (!psyEnabled && !analyser) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      } else {
+        ensureLoop();
+      }
+    });
+
+    function cleanupAudio() {
+      if (demoOsc) {
+        try { demoOsc.stop(); } catch (_) {}
+        demoOsc.disconnect();
+        demoOsc = null;
+      }
+      if (hiddenTabVideo.srcObject) {
+        hiddenTabVideo.pause();
+        hiddenTabVideo.srcObject = null;
+      }
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        activeStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      analyser = null;
+      freqData = null;
+      waveData = null;
+      smoothedEnergy = 0;
+      drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+    }
+
+    function setupAnalyserFromNode(sourceNode, monitorToSpeakers = false) {
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.82;
+
+      sourceNode.connect(analyser);
+      if (monitorToSpeakers) {
+        analyser.connect(audioCtx.destination);
+      }
+
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      waveData = new Uint8Array(analyser.fftSize);
+    }
+
+    async function startTabCapture() {
+      cleanupAudio();
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true
+        });
+        const audioTracks = stream.getAudioTracks();
+        if (!audioTracks.length) {
+          stream.getTracks().forEach((t) => t.stop());
+          statusText.textContent = "No audio track shared. Select the SiriusXM tab and check 'Also share tab audio'.";
+          return;
+        }
+        activeStream = stream;
+
+        const videoTracks = stream.getVideoTracks();
+        if (videoTracks.length) {
+          hiddenTabVideo.srcObject = new MediaStream(videoTracks);
+          await hiddenTabVideo.play().catch(() => {});
+        }
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(new MediaStream(audioTracks));
+        setupAnalyserFromNode(src, false);
+        statusText.textContent = "Capturing tab audio + Now Playing strip.";
+        ensureLoop();
+      } catch (err) {
+        statusText.textContent = `Tab capture canceled or unavailable: ${err.message}`;
+      }
+    }
+
+    async function startMicOrLoopback() {
+      cleanupAudio();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: false
+        });
+        activeStream = stream;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(stream);
+        setupAnalyserFromNode(src, false);
+        drawCropPlaceholder("Audio-only loopback active (use Capture Tab / Audio for Now Playing strip).");
+        statusText.textContent = "Listening to selected audio input/loopback device.";
+        ensureLoop();
+      } catch (err) {
+        statusText.textContent = `Audio input blocked or unavailable: ${err.message}`;
+      }
+    }
+
+    function startDemoTone() {
+      cleanupAudio();
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      demoOsc = audioCtx.createOscillator();
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      const masterGain = audioCtx.createGain();
+
+      demoOsc.type = "sawtooth";
+      demoOsc.frequency.value = 110;
+      lfo.type = "sine";
+      lfo.frequency.value = 1.6;
+      lfoGain.gain.value = 140;
+      masterGain.gain.value = 0.08;
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(demoOsc.frequency);
+      demoOsc.connect(masterGain);
+
+      setupAnalyserFromNode(masterGain, true);
+      demoOsc.start();
+      lfo.start();
+      drawCropPlaceholder("Demo Tone active — capture your SiriusXM tab to show song info.");
+      statusText.textContent = "Playing built-in demo tone (lower volume).";
+      ensureLoop();
+    }
+
+    function stopAll() {
+      cleanupAudio();
+      for (const n of needles) {
+        n.angle = -0.75;
+        n.vel = 0;
+      }
+      if (!psyEnabled && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      statusText.textContent = "Stopped.";
+    }
+
+    function hzToBin(hz) {
+      if (!audioCtx || !analyser) return 0;
+      const nyquist = audioCtx.sampleRate / 2;
+      return Math.min(
+        freqData.length - 1,
+        Math.max(0, Math.round((hz / nyquist) * freqData.length))
+      );
+    }
+
+    function averageBins(startBin, endBin) {
+      if (!freqData || endBin <= startBin) return 0;
+      let sum = 0;
+      for (let i = startBin; i < endBin; i++) {
+        sum += freqData[i] || 0;
+      }
+      return (sum / (endBin - startBin)) / 255;
+    }
+
+    function drawPsychedelicBackground(energyNorm, palette) {
+      const drift = Number(driftSpeedEl.value);
+      bgPhase += 0.005 * drift * (1 + energyNorm * 0.9);
+      smoothedEnergy += (energyNorm - smoothedEnergy) * 0.09;
+
+      ctx.save();
+      ctx.fillStyle = palette.canvasBg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const baseHue = (bgPhase * 42) % 360;
+      const blobs = [
+        {
+          cx: canvas.width * (0.24 + 0.18 * Math.sin(bgPhase * 1.15)),
+          cy: canvas.height * (0.34 + 0.2 * Math.cos(bgPhase * 0.9)),
+          r: Math.max(canvas.width, canvas.height) * (0.46 + smoothedEnergy * 0.14),
+          hue: (baseHue + 0) % 360,
+          alpha: 0.36 + smoothedEnergy * 0.16
+        },
+        {
+          cx: canvas.width * (0.74 + 0.18 * Math.cos(bgPhase * 0.95)),
+          cy: canvas.height * (0.64 + 0.18 * Math.sin(bgPhase * 1.3)),
+          r: Math.max(canvas.width, canvas.height) * (0.48 + smoothedEnergy * 0.16),
+          hue: (baseHue + 120) % 360,
+          alpha: 0.34 + smoothedEnergy * 0.16
+        },
+        {
+          cx: canvas.width * (0.52 + 0.22 * Math.sin(bgPhase * 0.7 + 1.4)),
+          cy: canvas.height * (0.26 + 0.22 * Math.cos(bgPhase * 0.8 + 0.7)),
+          r: Math.max(canvas.width, canvas.height) * (0.42 + smoothedEnergy * 0.14),
+          hue: (baseHue + 240) % 360,
+          alpha: 0.32 + smoothedEnergy * 0.14
+        }
+      ];
+
+      ctx.globalCompositeOperation = "lighter";
+      for (const b of blobs) {
+        const grad = ctx.createRadialGradient(b.cx, b.cy, b.r * 0.05, b.cx, b.cy, b.r);
+        grad.addColorStop(0, `hsla(${b.hue}, 96%, 64%, ${b.alpha.toFixed(3)})`);
+        grad.addColorStop(0.55, `hsla(${(b.hue + 32) % 360}, 92%, 56%, ${(b.alpha * 0.62).toFixed(3)})`);
+        grad.addColorStop(1, `hsla(${b.hue}, 88%, 45%, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(b.cx, b.cy, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalCompositeOperation = "source-over";
+      const vig = ctx.createRadialGradient(
+        canvas.width * 0.5,
+        canvas.height * 0.5,
+        canvas.height * 0.24,
+        canvas.width * 0.5,
+        canvas.height * 0.5,
+        canvas.width * 0.72
+      );
+      vig.addColorStop(0, "rgba(9, 12, 16, 0.02)");
+      vig.addColorStop(1, "rgba(9, 12, 16, 0.32)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+
+    function drawBars(x0, y0, w, h, gain, palette) {
+      const count = Number(barCountEl.value);
+      const maxBin = Math.max(count, hzToBin(14000));
+      const step = Math.max(1, Math.floor(maxBin / count));
+      const gap = 3;
+      const barW = Math.max(2, (w - gap * (count - 1)) / count);
+
+      for (let i = 0; i < count; i++) {
+        const s = i * step;
+        const e = Math.min(freqData.length, s + step);
+        const norm = Math.min(1, averageBins(s, e) * gain);
+        const barH = Math.max(4, norm * h);
+        const x = x0 + i * (barW + gap);
+        const y = y0 + h - barH;
+
+        const grad = ctx.createLinearGradient(0, y0 + h, 0, y0);
+        grad.addColorStop(0, palette.barLow);
+        grad.addColorStop(0.6, palette.barMid);
+        grad.addColorStop(1, palette.barHigh);
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, barW, barH);
+      }
+    }
+
+    function drawSingleMeter(cx, cy, radius, meterState, valueNorm, palette) {
+      const boxW = radius * 1.95;
+      const boxH = radius * 1.15;
+      const boxX = cx - boxW / 2;
+      const boxY = cy - boxH * 0.62;
+      const pivotX = cx;
+      const pivotY = boxY + boxH * 0.84;
+      const arcR = Math.min(boxW * 0.4, boxH * 0.66);
+
+      ctx.save();
+      ctx.fillStyle = palette.meterBg;
+      ctx.strokeStyle = palette.meterBorder;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, boxH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      const startAng = -Math.PI / 2 - 0.75;
+      const endAng = -Math.PI / 2 + 0.75;
+      ctx.strokeStyle = palette.scaleLine;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY, arcR, startAng, endAng);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.accent2;
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY, arcR, -Math.PI / 2 + 0.25, endAng);
+      ctx.stroke();
+
+      const targetAngle = -0.75 + Math.min(1, Math.max(0, valueNorm)) * 1.5;
+      const stiffness = 0.18;
+      const damping = 0.76;
+      meterState.vel = (meterState.vel + (targetAngle - meterState.angle) * stiffness) * damping;
+      meterState.angle += meterState.vel;
+
+      const needleLen = arcR * 1.05;
+      const nx = pivotX + Math.sin(meterState.angle) * needleLen;
+      const ny = pivotY - Math.cos(meterState.angle) * needleLen;
+
+      ctx.strokeStyle = palette.needle;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      ctx.fillStyle = palette.text;
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = palette.muted;
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(meterState.label, cx, boxY + boxH - 8);
+      ctx.restore();
+    }
+
+    function drawNeedles(x0, y0, w, h, gain, palette) {
+      const bands = [
+        Math.min(1, averageBins(hzToBin(20), Math.max(hzToBin(20) + 1, hzToBin(80))) * gain * needles[0].gainBoost),
+        Math.min(1, averageBins(hzToBin(80), Math.max(hzToBin(80) + 1, hzToBin(250))) * gain * needles[1].gainBoost),
+        Math.min(1, averageBins(hzToBin(250), Math.max(hzToBin(250) + 1, hzToBin(2500))) * gain * needles[2].gainBoost),
+        Math.min(1, averageBins(hzToBin(2500), Math.max(hzToBin(2500) + 1, hzToBin(12000))) * gain * needles[3].gainBoost)
+      ];
+
+      const cols = needles.length;
+      const slotW = w / cols;
+      const radius = Math.min(slotW * 0.44, h * 0.58, 105);
+
+      for (let i = 0; i < cols; i++) {
+        const cx = x0 + slotW * (i + 0.5);
+        const cy = y0 + h * 0.54;
+        drawSingleMeter(cx, cy, radius, needles[i], bands[i], palette);
+      }
+    }
+
+    function drawWave(x0, y0, w, h, gain, palette) {
+      analyser.getByteTimeDomainData(waveData);
+      ctx.save();
+      ctx.strokeStyle = palette.wave;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      const midY = y0 + h * 0.5;
+      for (let i = 0; i < waveData.length; i++) {
+        const x = x0 + (i / (waveData.length - 1)) * w;
+        const centered = ((waveData[i] - 128) / 128) * gain;
+        const y = midY + Math.max(-0.9, Math.min(0.9, centered)) * (h * 0.42);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderFrame() {
+      const palette = getThemeColors();
+      let overallEnergy = 0;
+
+      if (activeStream) {
+        drawTabNowPlayingCrop();
+      }
+
+      if (analyser && freqData) {
+        analyser.getByteFrequencyData(freqData);
+        overallEnergy = Math.min(1, averageBins(1, Math.min(freqData.length, hzToBin(4000))));
+      }
+
+      if (psyEnabled) {
+        drawPsychedelicBackground(overallEnergy, palette);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      if (analyser && freqData) {
+        const nGain = Number(needlesGainEl.value);
+        const bGain = Number(barsGainEl.value);
+        const mode = visualModeEl.value;
+
+        if (mode === "both") {
+          drawNeedles(20, 12, canvas.width - 40, 200, nGain, palette);
+          drawBars(20, 228, canvas.width - 40, 212, bGain, palette);
+        } else if (mode === "needles") {
+          drawNeedles(20, 40, canvas.width - 40, canvas.height - 80, nGain, palette);
+        } else if (mode === "bars") {
+          drawBars(20, 20, canvas.width - 40, canvas.height - 40, bGain, palette);
+        } else if (mode === "wave") {
+          drawWave(20, 20, canvas.width - 40, canvas.height - 40, bGain, palette);
+        }
+      }
+
+      if (analyser || psyEnabled || activeStream) {
+        rafId = requestAnimationFrame(renderFrame);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function ensureLoop() {
+      if (!rafId) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    }
+
+    setupSingleFilePwa();
+    drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+
+    if (psyEnabled) {
+      ensureLoop();
+    }
+
+    btnTabAudio.addEventListener("click", startTabCapture);
+    btnMicInput.addEventListener("click", startMicOrLoopback);
+    btnDemo.addEventListener("click", startDemoTone);
+    btnStop.addEventListener("click", stopAll);
+  </script>
+</body>
+</html>
