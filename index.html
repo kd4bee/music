@@ -109,7 +109,7 @@
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
-    header, .now-playing-bar, .controls, .stage-wrap {
+    .top-bar, .controls, .stage-wrap {
       width: 100%;
       background: var(--panel);
       border: 1px solid var(--border);
@@ -117,67 +117,62 @@
       flex-shrink: 0;
     }
 
-    header {
+    .top-bar {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      padding: 10px 16px;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+    }
+
+    .brand-block {
+      min-width: 165px;
     }
 
     h1 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 600;
     }
 
     .subtitle {
-      margin: 2px 0 0;
-      font-size: 0.82rem;
+      margin: 1px 0 0;
+      font-size: 0.78rem;
       color: var(--muted);
     }
 
-    .now-playing-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 16px;
-    }
-
-    .now-playing-left {
+    .np-inline {
       display: flex;
       align-items: center;
-      gap: 12px;
-      flex: 1 1 420px;
-      min-width: 260px;
+      gap: 8px;
+      flex: 1 1 340px;
+      min-width: 240px;
     }
 
     .np-badge {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--accent);
       border: 1px solid var(--accent);
       border-radius: 6px;
-      padding: 4px 8px;
+      padding: 3px 7px;
       white-space: nowrap;
     }
 
     #tabCropCanvas {
-      height: 46px;
+      height: 40px;
       width: 100%;
-      max-width: 680px;
-      border-radius: 8px;
+      max-width: 440px;
+      border-radius: 7px;
       border: 1px solid var(--border);
       background: var(--canvas-bg);
       display: block;
     }
 
-    .np-controls {
+    .top-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -190,7 +185,7 @@
       gap: 10px;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 16px;
+      padding: 8px 14px;
     }
 
     .group {
@@ -282,35 +277,32 @@
 <body data-theme="cyan">
   <video id="hiddenTabVideo" muted playsinline></video>
 
-  <header>
-    <div>
+  <header class="top-bar">
+    <div class="brand-block">
       <h1>SiriusXM Visualizer PWA</h1>
-      <p class="subtitle">Capture your SiriusXM tab to drive the meters and mirror the Now Playing bar below.</p>
+      <p class="subtitle">Tab audio + Now Playing mirror</p>
     </div>
-    <div class="group">
+
+    <div class="np-inline">
+      <span class="np-badge">Now Playing</span>
+      <canvas id="tabCropCanvas" width="440" height="40"></canvas>
+    </div>
+
+    <div class="top-actions">
+      <label for="cropRegion">Crop:</label>
+      <select id="cropRegion">
+        <option value="bottom-left" selected>Bottom Bar (Left)</option>
+        <option value="bottom-center">Bottom Bar (Center)</option>
+        <option value="top-left">Top Header</option>
+        <option value="full">Full Tab</option>
+      </select>
+
       <button id="btnInstall" type="button" hidden>Install App</button>
       <button id="btnTabAudio" class="primary" type="button">Capture Tab / Audio</button>
-      <button id="btnMicInput" type="button">Use Input / Loopback</button>
       <button id="btnDemo" type="button">Demo Tone</button>
       <button id="btnStop" class="danger" type="button">Stop</button>
     </div>
   </header>
-
-  <section class="now-playing-bar">
-    <div class="now-playing-left">
-      <span class="np-badge">Now Playing Feed</span>
-      <canvas id="tabCropCanvas" width="680" height="46"></canvas>
-    </div>
-    <div class="np-controls">
-      <label for="cropRegion">Tab Crop:</label>
-      <select id="cropRegion">
-        <option value="bottom-left" selected>Bottom Player Bar (Left)</option>
-        <option value="bottom-center">Bottom Player Bar (Center)</option>
-        <option value="top-left">Top Header Area</option>
-        <option value="full">Full Tab Thumbnail</option>
-      </select>
-    </div>
-  </section>
 
   <section class="controls">
     <div class="group">
@@ -373,7 +365,6 @@
 
     const btnInstall = document.getElementById("btnInstall");
     const btnTabAudio = document.getElementById("btnTabAudio");
-    const btnMicInput = document.getElementById("btnMicInput");
     const btnDemo = document.getElementById("btnDemo");
     const btnStop = document.getElementById("btnStop");
     const btnPsyBg = document.getElementById("btnPsyBg");
@@ -486,7 +477,7 @@
 
       if ("serviceWorker" in navigator) {
         const swCode = `
-          const CACHE_NAME = "sxm-visualizer-pwa-v3";
+          const CACHE_NAME = "sxm-visualizer-pwa-v4";
           self.addEventListener("install", (event) => {
             event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(["./"])));
             self.skipWaiting();
@@ -557,10 +548,10 @@
       cropCtx.fillStyle = palette.canvasBg;
       cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
       cropCtx.fillStyle = palette.muted;
-      cropCtx.font = "13px system-ui, sans-serif";
+      cropCtx.font = "12px system-ui, sans-serif";
       cropCtx.textAlign = "left";
       cropCtx.textBaseline = "middle";
-      cropCtx.fillText(message, 14, cropCanvas.height / 2);
+      cropCtx.fillText(message, 10, cropCanvas.height / 2);
     }
 
     function drawTabNowPlayingCrop() {
@@ -570,7 +561,7 @@
         !hiddenTabVideo.videoWidth ||
         !hiddenTabVideo.videoHeight
       ) {
-        drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+        drawCropPlaceholder("Capture your SiriusXM tab to mirror Now Playing here.");
         return;
       }
 
@@ -607,7 +598,7 @@
     themeSelect.addEventListener("change", () => {
       document.body.setAttribute("data-theme", themeSelect.value);
       if (!activeStream) {
-        drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+        drawCropPlaceholder("Capture your SiriusXM tab to mirror Now Playing here.");
       }
     });
 
@@ -656,7 +647,7 @@
       freqData = null;
       waveData = null;
       smoothedEnergy = 0;
-      drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+      drawCropPlaceholder("Capture your SiriusXM tab to mirror Now Playing here.");
     }
 
     function setupAnalyserFromNode(sourceNode, monitorToSpeakers = false) {
@@ -701,25 +692,6 @@
         ensureLoop();
       } catch (err) {
         statusText.textContent = `Tab capture canceled or unavailable: ${err.message}`;
-      }
-    }
-
-    async function startMicOrLoopback() {
-      cleanupAudio();
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          video: false
-        });
-        activeStream = stream;
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const src = audioCtx.createMediaStreamSource(stream);
-        setupAnalyserFromNode(src, false);
-        drawCropPlaceholder("Audio-only loopback active (use Capture Tab / Audio for Now Playing strip).");
-        statusText.textContent = "Listening to selected audio input/loopback device.";
-        ensureLoop();
-      } catch (err) {
-        statusText.textContent = `Audio input blocked or unavailable: ${err.message}`;
       }
     }
 
@@ -853,7 +825,6 @@
       const barW = Math.max(2, (w - gap * (count - 1)) / count);
       const bottomY = y0 + h;
 
-      // Gradient anchored to the full bar track height so taller bars shift from yellow to red near the top
       const grad = ctx.createLinearGradient(0, bottomY, 0, y0);
       grad.addColorStop(0, palette.barLow);
       grad.addColorStop(0.45, palette.barMid);
@@ -1026,14 +997,13 @@
 
     resizeStage();
     setupSingleFilePwa();
-    drawCropPlaceholder("Capture your SiriusXM tab to mirror its live Now Playing strip here.");
+    drawCropPlaceholder("Capture your SiriusXM tab to mirror Now Playing here.");
 
     if (psyEnabled) {
       ensureLoop();
     }
 
     btnTabAudio.addEventListener("click", startTabCapture);
-    btnMicInput.addEventListener("click", startMicOrLoopback);
     btnDemo.addEventListener("click", startDemoTone);
     btnStop.addEventListener("click", stopAll);
   </script>
